@@ -1,0 +1,13 @@
+services:
+  acme-dns-proxy:
+    image: ghcr.io/daniel100097/acme-lego-dns-proxy:${ACME_DNS_PROXY_TAG:-local}
+    build: .
+    env_file: .env
+    ports:
+      - "${DNS_API_BIND_IP:-127.0.0.1}:8053:8053"
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

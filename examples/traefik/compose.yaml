@@ -1,0 +1,51 @@
+services:
+  acme-dns-proxy:
+    image: ghcr.io/daniel100097/acme-lego-dns-proxy:${ACME_DNS_PROXY_TAG:-latest}
+    env_file:
+      - ./dns-proxy.env
+    environment:
+      DNS_API_USERNAME: ${DNS_API_USERNAME:-traefik}
+      DNS_API_PASSWORD: ${DNS_API_PASSWORD:?Set DNS_API_PASSWORD in .env}
+      LISTEN_ADDR: :8053
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  traefik:
+    image: traefik:v3.5
+    depends_on:
+      - acme-dns-proxy
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.dnsproxy.acme.email=${ACME_EMAIL:?Set ACME_EMAIL in .env}
+      - --certificatesresolvers.dnsproxy.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.dnsproxy.acme.dnschallenge.provider=httpreq
+      - --certificatesresolvers.dnsproxy.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+    environment:
+      HTTPREQ_ENDPOINT: http://acme-dns-proxy:8053
+      HTTPREQ_USERNAME: ${DNS_API_USERNAME:-traefik}
+      HTTPREQ_PASSWORD: ${DNS_API_PASSWORD:?Set DNS_API_PASSWORD in .env}
+      # HTTPREQ_MODE is intentionally unset: fqdn/value is the proxy API.
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./acme.json:/letsencrypt/acme.json
+    restart: unless-stopped
+
+  whoami:
+    image: traefik/whoami:v1.10
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.whoami.rule=Host(`${APP_HOST:?Set APP_HOST in .env}`)"
+      - traefik.http.routers.whoami.entrypoints=websecure
+      - traefik.http.routers.whoami.tls=true
+      - traefik.http.routers.whoami.tls.certresolver=dnsproxy
+    restart: unless-stopped

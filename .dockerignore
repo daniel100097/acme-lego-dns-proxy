@@ -1,0 +1,7 @@
+.env
+*.env
+**/*.env
+.git
+acme-dns-proxy
+**/acme.json
+*.test
