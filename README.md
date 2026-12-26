@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="64" height="64" alt="ACME DNS proxy logo">
+
 # ACME DNS proxy
 
 Source: <https://github.com/daniel100097/acme-lego-dns-proxy>
